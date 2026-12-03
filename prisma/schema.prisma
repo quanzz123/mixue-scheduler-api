@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SHIFT_LEADER
+  PART_TIME
+}
+
+enum ScheduleStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model Store {
+  id        String   @id @default(uuid())
+  name      String // Ví dụ: Mixue Cơ sở 1 - Lê Duẩn
+  address   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users          User[]
+  shiftTemplates ShiftTemplate[]
+  schedules      Schedule[]
+}
+
+model User {
+  id              String   @id @default(uuid())
+  fullName        String
+  phone           String   @unique
+  password        String
+  role            Role     @default(PART_TIME)
+  maxHoursPerWeek Int      @default(24) // Trưởng ca có thể set 48h, Part-time 20-24h
+  homeStoreId     String?
+  homeStore       Store?   @relation(fields: [homeStoreId], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  availabilities Availability[]
+  schedules      Schedule[]
+}
+
+model ShiftTemplate {
+  id            String @id @default(uuid())
+  storeId       String
+  store         Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name          String // Ca Sáng, Ca Chiều, Ca Tối
+  startTime     String // Lưu dạng "08:00"
+  endTime       String // Lưu dạng "12:00"
+  requiredStaff Int    @default(2) // Số người tối thiểu cho ca này
+
+  availabilities Availability[]
+  schedules      Schedule[]
+}
+
+model Availability {
+  id              String        @id @default(uuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shiftTemplateId String
+  shiftTemplate   ShiftTemplate @relation(fields: [shiftTemplateId], references: [id], onDelete: Cascade)
+  workDate        DateTime      @db.Date // Chỉ lưu ngày YYYY-MM-DD
+  createdAt       DateTime      @default(now())
+
+  // Chặn 1 nhân viên đăng ký trùng 1 ca trong cùng 1 ngày 2 lần
+  @@unique([userId, shiftTemplateId, workDate])
+}
+
+model Schedule {
+  id              String         @id @default(uuid())
+  storeId         String
+  store           Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shiftTemplateId String
+  shiftTemplate   ShiftTemplate  @relation(fields: [shiftTemplateId], references: [id], onDelete: Cascade)
+  workDate        DateTime       @db.Date
+  status          ScheduleStatus @default(DRAFT)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  // Chặn xếp 1 nhân viên làm 2 lần trong cùng 1 ca của ngày đó
+  @@unique([userId, shiftTemplateId, workDate])
+}
