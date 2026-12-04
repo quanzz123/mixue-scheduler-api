@@ -1,20 +1,24 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { CreateUserDto } from './dto/create-user.dto';
-import { QueryUserDto } from './dto/query-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
-import { UserResponseDto } from './dto/user-response.dto';
+import {
+  CreateUserDto,
+  QueryUserDto,
+  ResetPasswordDto,
+  UpdateUserDto,
+  UserResponseDto,
+} from './dto';
 import { UsersRepository, type UserWithStores } from './users.repository';
 import { PaginatedResult } from '../../common/dto';
 
 @Injectable()
 export class UsersService {
   constructor(private readonly usersRepository: UsersRepository) { }
-
+  // ======================create=======================================
   async create(dto: CreateUserDto): Promise<UserResponseDto> {
     const existing = await this.usersRepository.findByPhone(dto.phone);
     if (existing) {
@@ -34,7 +38,7 @@ export class UsersService {
 
     return this.toUserResponse(user);
   }
-
+  // ======================read=======================================
   async findAll(query: QueryUserDto): Promise<PaginatedResult<UserResponseDto>> {
     const { items, total } = await this.usersRepository.findAll(query);
 
@@ -57,6 +61,17 @@ export class UsersService {
     return this.toUserResponse(user);
   }
 
+  async resetPassword(id: string, dto: ResetPasswordDto): Promise<UserResponseDto> {
+    await this.findOne(id);
+
+    const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
+    const user = await this.usersRepository.update(id, {
+      password: hashedPassword,
+    });
+
+    return this.toUserResponse(user);
+  }
+  // ======================update=======================================
   async update(id: string, dto: UpdateUserDto): Promise<UserResponseDto> {
     await this.findOne(id);
 
@@ -71,12 +86,23 @@ export class UsersService {
     return this.toUserResponse(user);
   }
 
+  async activate(id: string): Promise<UserResponseDto> {
+    return this.setActiveStatus(id, true);
+  }
+
+  async deactivate(id: string, currentUserId: string): Promise<UserResponseDto> {
+    if (id === currentUserId) {
+      throw new BadRequestException('Không thể tự khóa tài khoản của chính mình');
+    }
+    return this.setActiveStatus(id, false);
+  }
+  // ======================delete=======================================
   async remove(id: string): Promise<UserResponseDto> {
     await this.findOne(id);
     const user = await this.usersRepository.delete(id);
     return this.toUserResponse(user);
   }
-
+  // ======================helper=======================================
   private toUserResponse(user: UserWithStores): UserResponseDto {
     const { userStores, ...rest } = user;
     return {
@@ -87,5 +113,11 @@ export class UsersService {
         isPrimary: us.isPrimary,
       })),
     };
+  }
+
+  private async setActiveStatus(id: string, isActive: boolean): Promise<UserResponseDto> {
+    await this.findOne(id);
+    const user = await this.usersRepository.update(id, { isActive });
+    return this.toUserResponse(user);
   }
 }
