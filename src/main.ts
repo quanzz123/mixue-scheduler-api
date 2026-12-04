@@ -8,9 +8,16 @@ import { HttpExceptionFilter } from './common/filters';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const configService = app.get(ConfigService);
 
   app.setGlobalPrefix('api');
-  app.enableCors();
+
+  const corsOrigins = configService.get<string[]>('app.corsOrigins', []);
+  app.enableCors({
+    origin: corsOrigins.length > 0 ? corsOrigins : true,
+    credentials: true,
+  });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -18,8 +25,6 @@ async function bootstrap() {
       transform: true,
     }),
   );
-
-  const configService = app.get(ConfigService);
 
   if (configService.get<string>('app.nodeEnv') !== 'production') {
     const swaggerConfig = new DocumentBuilder()
@@ -31,6 +36,8 @@ async function bootstrap() {
     const document = SwaggerModule.createDocument(app, swaggerConfig);
     SwaggerModule.setup('docs', app, document);
   }
+
+  app.enableShutdownHooks();
 
   const port = configService.get<number>('app.port', 3000);
   // đăng kí global interceptor để tự động bọc dữ liệu trả về cho mọi controller

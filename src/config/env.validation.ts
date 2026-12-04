@@ -32,6 +32,10 @@ class EnvironmentVariables {
     @IsOptional()
     @IsString()
     JWT_EXPIRES_IN?: string;
+
+    @IsOptional()
+    @IsString()
+    CORS_ORIGINS?: string;
 }
 
 export function validate(config: Record<string, unknown>) {
