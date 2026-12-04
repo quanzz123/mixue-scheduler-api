@@ -36,14 +36,13 @@ export class UsersRepository {
     });
   }
   // ======================read=======================================
-  async findAll(filter: {
+  private async buildWhere(filter: {
     search?: string;
     storeId?: string;
     role?: Role;
+    roles?: Role[];
     isActive?: boolean;
-    limit: number;
-    offset: number;
-  }) {
+  }): Promise<Prisma.UserWhereInput | null> {
     let matchedIds: string[] | undefined;
     if (filter.search) {
       const pattern = `%${filter.search}%`;
@@ -56,18 +55,38 @@ export class UsersRepository {
       matchedIds = rows.map((row) => row.id);
 
       if (matchedIds.length === 0) {
-        return { items: [], total: 0 };
+        return null;
       }
     }
 
-    const where: Prisma.UserWhereInput = {
+    const roleFilter: Prisma.UserWhereInput = filter.roles?.length
+      ? { role: { in: filter.roles } }
+      : filter.role
+        ? { role: filter.role }
+        : {};
+
+    return {
       ...(matchedIds ? { id: { in: matchedIds } } : {}),
-      ...(filter.role ? { role: filter.role } : {}),
+      ...roleFilter,
       ...(filter.isActive !== undefined ? { isActive: filter.isActive } : {}),
       ...(filter.storeId
         ? { userStores: { some: { storeId: filter.storeId } } }
         : {}),
     };
+  }
+
+  async findAll(filter: {
+    search?: string;
+    storeId?: string;
+    role?: Role;
+    isActive?: boolean;
+    limit: number;
+    offset: number;
+  }) {
+    const where = await this.buildWhere(filter);
+    if (!where) {
+      return { items: [], total: 0 };
+    }
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
@@ -81,6 +100,24 @@ export class UsersRepository {
     ]);
 
     return { items, total };
+  }
+
+  async findAllWithoutPagination(filter: {
+    search?: string;
+    storeId?: string;
+    roles?: Role[];
+    isActive?: boolean;
+  }): Promise<UserWithStores[]> {
+    const where = await this.buildWhere(filter);
+    if (!where) {
+      return [];
+    }
+
+    return this.prisma.user.findMany({
+      where,
+      select: USER_SELECT,
+      orderBy: { fullName: 'asc' },
+    });
   }
 
   findById(id: string): Promise<UserWithStores | null> {
