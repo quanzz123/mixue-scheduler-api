@@ -9,10 +9,11 @@ import { QueryUserDto } from './dto/query-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { UsersRepository, type UserWithStores } from './users.repository';
+import { PaginatedResult } from '../../common/dto';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly usersRepository: UsersRepository) {}
+  constructor(private readonly usersRepository: UsersRepository) { }
 
   async create(dto: CreateUserDto): Promise<UserResponseDto> {
     const existing = await this.usersRepository.findByPhone(dto.phone);
@@ -34,9 +35,17 @@ export class UsersService {
     return this.toUserResponse(user);
   }
 
-  async findAll(query: QueryUserDto): Promise<UserResponseDto[]> {
-    const users = await this.usersRepository.findAll(query);
-    return users.map((user) => this.toUserResponse(user));
+  async findAll(query: QueryUserDto): Promise<PaginatedResult<UserResponseDto>> {
+    const { items, total } = await this.usersRepository.findAll(query);
+
+    return {
+      items: items.map((user) => this.toUserResponse(user)),
+      meta: {
+        total,
+        limit: query.limit,
+        offset: query.offset,
+      },
+    };
   }
 
   async findOne(id: string): Promise<UserResponseDto> {

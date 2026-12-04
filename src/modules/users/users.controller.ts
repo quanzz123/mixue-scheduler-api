@@ -17,7 +17,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
-import { ApiSuccessResponse, Roles } from '../../common/decorators';
+import { ApiPaginatedResponse, ApiSuccessResponse, Roles } from '../../common/decorators';
 import { JwtAuthGuard, RolesGuard } from '../../common/guards';
 import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUserDto } from './dto/query-user.dto';
@@ -30,7 +30,7 @@ import { UsersService } from './users.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly usersService: UsersService) { }
 
   @Post()
   @Roles(Role.ADMIN)
@@ -44,7 +44,7 @@ export class UsersController {
   @Get()
   @Roles(Role.ADMIN, Role.SHIFT_LEADER)
   @ApiOperation({ summary: 'Lấy danh sách nhân viên (ADMIN, SHIFT_LEADER)' })
-  @ApiSuccessResponse(UserResponseDto, { isArray: true })
+  @ApiPaginatedResponse(UserResponseDto)
   findAll(@Query() query: QueryUserDto) {
     return this.usersService.findAll(query);
   }
