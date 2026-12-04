@@ -27,6 +27,7 @@ import {
 import { JwtAuthGuard, RolesGuard } from '../../common/guards';
 import {
   CreateUserDto,
+  QueryAllUsersDto,
   QueryUserDto,
   ResetPasswordDto,
   UpdateUserDto,
@@ -56,6 +57,14 @@ export class UsersController {
   @ApiPaginatedResponse(UserResponseDto)
   findAll(@Query() query: QueryUserDto) {
     return this.usersService.findAll(query);
+  }
+
+  @Get('all')
+  @Roles(Role.ADMIN, Role.SHIFT_LEADER)
+  @ApiOperation({ summary: 'Lấy toàn bộ danh sách nhân viên không phân trang (ADMIN, SHIFT_LEADER)' })
+  @ApiSuccessResponse(UserResponseDto, { isArray: true })
+  findAllWithoutPagination(@Query() query: QueryAllUsersDto) {
+    return this.usersService.findAllWithoutPagination(query);
   }
 
   @Get(':id')
