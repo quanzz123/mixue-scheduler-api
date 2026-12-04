@@ -11,6 +11,9 @@ Bộ tài liệu mô tả kiến trúc mã nguồn và thiết kế cơ sở d�
 2. [Thiết kế Cơ sở dữ liệu (PostgreSQL + Prisma)](./database.md)
    - Sơ đồ quan hệ (ERD)
    - Chi tiết từng `enum`, `model`, trường dữ liệu và ràng buộc (`@unique`, `Cascade`)
+3. [Hướng dẫn Deploy lên VPS (Docker)](./deploy-vps.md)
+   - Cài Docker, mở Firewall, cấu hình `.env` trên VPS
+   - Build/run với `docker-compose.prod.yml`, tạo tài khoản `ADMIN` và cập nhật code
 
 ## Khởi chạy nhanh (Local Dev)
 
