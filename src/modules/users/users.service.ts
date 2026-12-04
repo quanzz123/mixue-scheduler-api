@@ -7,6 +7,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import {
   CreateUserDto,
+  QueryAllUsersDto,
   QueryUserDto,
   ResetPasswordDto,
   UpdateUserDto,
@@ -50,6 +51,11 @@ export class UsersService {
         offset: query.offset,
       },
     };
+  }
+
+  async findAllWithoutPagination(query: QueryAllUsersDto): Promise<UserResponseDto[]> {
+    const items = await this.usersRepository.findAllWithoutPagination(query);
+    return items.map((user) => this.toUserResponse(user));
   }
 
   async findOne(id: string): Promise<UserResponseDto> {
