@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SHIFT_LEADER
+  PART_TIME
+}
+
+enum ScheduleStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum ShiftPeriod {
+  MORNING   // Ca Sáng (08:00 - 12:00)
+  AFTERNOON // Ca Chiều (13:00 - 17:00)
+  EVENING   // Ca Tối (18:00 - 22:00)
+}
+
+model Store {
+  id            String   @id @default(uuid())
+  name          String   // Ví dụ: Mixue Cơ sở 1 - Lê Duẩn
+  address       String
+  staffPerShift Int      @default(2) // Số nhân sự cần cho mỗi ca tại quán này (1 Trưởng ca + Part-time)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  userStores UserStore[]
+  schedules  Schedule[]
+}
+
+model User {
+  id              String   @id @default(uuid())
+  fullName        String
+  phone           String   @unique
+  password        String
+  role            Role     @default(PART_TIME)
+  maxHoursPerWeek Int      @default(24) // Trưởng ca: 48h (6 ngày x 8h), Part-time: 20-24h
+  isActive        Boolean  @default(true) // true = đang làm việc, false = ngừng hoạt động / đã nghỉ
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  userStores     UserStore[]
+  availabilities Availability[]
+  schedules      Schedule[]
+}
+
+// Bảng N-N: Phân công nhân viên được phép làm việc ở những cơ sở nào
+model UserStore {
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeId   String
+  store     Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  isPrimary Boolean @default(false) // true = Quán chính của nhân viên, false = Quán hỗ trợ luân chuyển
+
+  @@id([userId, storeId])
+}
+
+// Nhân viên Part-time đăng ký rảnh theo Ngày + Buổi (Sáng / Chiều / Tối)
+model Availability {
+  id        String      @id @default(uuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workDate  DateTime    @db.Date // Lưu dạng YYYY-MM-DD
+  period    ShiftPeriod
+  createdAt DateTime    @default(now())
+
+  @@unique([userId, workDate, period])
+}
+
+// Bảng lịch làm việc chính thức
+model Schedule {
+  id        String         @id @default(uuid())
+  storeId   String
+  store     Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workDate  DateTime       @db.Date
+  period    ShiftPeriod
+  status    ScheduleStatus @default(DRAFT)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  // Khóa cứng: 1 nhân viên chỉ làm tối đa 1 quán trong cùng 1 buổi của ngày đó
+  @@unique([userId, workDate, period])
+}
