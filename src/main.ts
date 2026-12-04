@@ -3,6 +3,8 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { TransformInterceptor } from './common/interceptors';
+import { HttpExceptionFilter } from './common/filters';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -31,6 +33,10 @@ async function bootstrap() {
   }
 
   const port = configService.get<number>('app.port', 3000);
+  // đăng kí global interceptor để tự động bọc dữ liệu trả về cho mọi controller
+  app.useGlobalInterceptors(new TransformInterceptor());
+  // đăng kí global filter để tự động xử lý lỗi cho mọi controller
+  app.useGlobalFilters(new HttpExceptionFilter());
   await app.listen(port);
 }
 void bootstrap();
