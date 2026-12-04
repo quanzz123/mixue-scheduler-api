@@ -21,27 +21,14 @@ async function main() {
   const store =
     (await prisma.store.findFirst({ where: { name: storeName } })) ??
     (await prisma.store.create({
-      data: { name: storeName, address: '123 Lê Duẩn, Hà Nội' },
+      data: {
+        name: storeName,
+        address: '123 Lê Duẩn, Hà Nội',
+        staffPerShift: 2,
+      },
     }));
 
-  // 2. Các ca làm mẫu cho cửa hàng
-  const shifts = [
-    { name: 'Ca Sáng', startTime: '08:00', endTime: '12:00' },
-    { name: 'Ca Chiều', startTime: '12:00', endTime: '17:00' },
-    { name: 'Ca Tối', startTime: '17:00', endTime: '22:00' },
-  ];
-  for (const shift of shifts) {
-    const exists = await prisma.shiftTemplate.findFirst({
-      where: { storeId: store.id, name: shift.name },
-    });
-    if (!exists) {
-      await prisma.shiftTemplate.create({
-        data: { ...shift, storeId: store.id, requiredStaff: 2 },
-      });
-    }
-  }
-
-  // 3. Tài khoản mẫu (upsert theo phone nên chạy lại nhiều lần vẫn an toàn)
+  // 2. Tài khoản mẫu (upsert theo phone nên chạy lại nhiều lần vẫn an toàn)
   const users = [
     {
       fullName: 'Admin',
@@ -49,7 +36,7 @@ async function main() {
       password: requireEnv('SEED_ADMIN_PASSWORD'),
       role: Role.ADMIN,
       maxHoursPerWeek: 48,
-      homeStoreId: null,
+      assignPrimaryStore: false,
     },
     {
       fullName: 'Trưởng ca Demo',
@@ -57,7 +44,7 @@ async function main() {
       password: requireEnv('SEED_LEADER_PASSWORD'),
       role: Role.SHIFT_LEADER,
       maxHoursPerWeek: 48,
-      homeStoreId: store.id,
+      assignPrimaryStore: true,
     },
     {
       fullName: 'Nhân viên Demo',
@@ -65,16 +52,33 @@ async function main() {
       password: requireEnv('SEED_STAFF_PASSWORD'),
       role: Role.PART_TIME,
       maxHoursPerWeek: 24,
-      homeStoreId: store.id,
+      assignPrimaryStore: true,
     },
   ];
 
-  for (const { password, ...data } of users) {
-    await prisma.user.upsert({
+  for (const { password, assignPrimaryStore, ...data } of users) {
+    const user = await prisma.user.upsert({
       where: { phone: data.phone },
       update: {},
       create: { ...data, password: await bcrypt.hash(password, 10) },
     });
+
+    if (assignPrimaryStore) {
+      await prisma.userStore.upsert({
+        where: {
+          userId_storeId: {
+            userId: user.id,
+            storeId: store.id,
+          },
+        },
+        update: {},
+        create: {
+          userId: user.id,
+          storeId: store.id,
+          isPrimary: true,
+        },
+      });
+    }
   }
 
   console.log('Seed thành công.');

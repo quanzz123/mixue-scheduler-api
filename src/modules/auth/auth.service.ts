@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../core/prisma/prisma.service';
@@ -26,6 +26,10 @@ export class AuthService {
       throw new UnauthorizedException('Sai số điện thoại hoặc mật khẩu');
     }
 
+    if (!user.isActive) {
+      throw new ForbiddenException('Tài khoản đã ngừng hoạt động');
+    }
+
     const payload: JwtPayload = {
       sub: user.id,
       phone: user.phone,
@@ -40,7 +44,7 @@ export class AuthService {
         phone: user.phone,
         role: user.role,
         maxHoursPerWeek: user.maxHoursPerWeek,
-        homeStoreId: user.homeStoreId,
+        isActive: user.isActive,
       },
     };
   }

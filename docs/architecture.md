@@ -48,7 +48,7 @@ src/
   - `RolesGuard`: Đọc metadata từ `@Roles()` và đối chiếu với `request.user.role`.
 
 ### `modules/` — Nghiệp vụ
-Chứa từng domain độc lập của hệ thống xếp lịch Mixue (`auth`, và các module tiếp theo như `stores`, `users`, `shift-templates`, `availabilities`, `schedules`).
+Chứa từng domain độc lập của hệ thống xếp lịch Mixue (`auth`, và các module tiếp theo như `stores`, `users`, `availabilities`, `schedules`).
 
 ---
 

@@ -34,12 +34,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         phone: true,
         role: true,
         maxHoursPerWeek: true,
-        homeStoreId: true,
+        isActive: true,
       },
     });
 
-    if (!user) {
-      throw new UnauthorizedException('Tài khoản không tồn tại');
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã ngừng hoạt động');
     }
 
     return user;

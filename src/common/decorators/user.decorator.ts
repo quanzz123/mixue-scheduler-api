@@ -5,7 +5,7 @@ export interface RequestUser {
     id: string;
     phone: string;
     role: string;
-    homeStoreId: string | null;
+    isActive: boolean;
 }
 
 export const CurrentUser = createParamDecorator(

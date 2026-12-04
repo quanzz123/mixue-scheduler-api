@@ -15,6 +15,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Đăng nhập bằng số điện thoại và mật khẩu' })
   @ApiResponse({ status: 200, description: 'Trả về accessToken và thông tin user' })
   @ApiResponse({ status: 401, description: 'Sai số điện thoại hoặc mật khẩu' })
+  @ApiResponse({ status: 403, description: 'Tài khoản đã ngừng hoạt động' })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
