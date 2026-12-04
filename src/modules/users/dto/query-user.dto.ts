@@ -1,9 +1,18 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
+import { PaginationQueryDto } from '../../../common/dto';
 
-export class QueryUserDto {
+class FilterUserDto {
+  @ApiPropertyOptional({ description: 'Tìm theo tên hoặc số điện thoại' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  search?: string;
+
   @ApiPropertyOptional({ description: 'Lọc theo ID cửa hàng' })
   @IsOptional()
   @IsUUID()
@@ -22,3 +31,8 @@ export class QueryUserDto {
   @IsBoolean()
   isActive?: boolean;
 }
+
+export class QueryUserDto extends IntersectionType(
+  FilterUserDto,
+  PaginationQueryDto,
+) { }

@@ -26,31 +26,61 @@ export type UserWithStores = Prisma.UserGetPayload<{ select: typeof USER_SELECT 
 
 @Injectable()
 export class UsersRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
+  // ======================create=======================================
   create(data: Prisma.UserCreateInput): Promise<UserWithStores> {
     return this.prisma.user.create({
       data,
       select: USER_SELECT,
     });
   }
-
-  findAll(filter?: {
+  // ======================read=======================================
+  async findAll(filter: {
+    search?: string;
     storeId?: string;
     role?: Role;
     isActive?: boolean;
-  }): Promise<UserWithStores[]> {
-    return this.prisma.user.findMany({
-      where: {
-        ...(filter?.role ? { role: filter.role } : {}),
-        ...(filter?.isActive !== undefined ? { isActive: filter.isActive } : {}),
-        ...(filter?.storeId
-          ? { userStores: { some: { storeId: filter.storeId } } }
-          : {}),
-      },
-      select: USER_SELECT,
-      orderBy: { createdAt: 'desc' },
-    });
+    limit: number;
+    offset: number;
+  }) {
+    let matchedIds: string[] | undefined;
+    if (filter.search) {
+      const pattern = `%${filter.search}%`;
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT id
+        FROM "User"
+        WHERE unaccent("fullName") ILIKE unaccent(${pattern})
+           OR phone ILIKE ${pattern}
+      `;
+      matchedIds = rows.map((row) => row.id);
+
+      if (matchedIds.length === 0) {
+        return { items: [], total: 0 };
+      }
+    }
+
+    const where: Prisma.UserWhereInput = {
+      ...(matchedIds ? { id: { in: matchedIds } } : {}),
+      ...(filter.role ? { role: filter.role } : {}),
+      ...(filter.isActive !== undefined ? { isActive: filter.isActive } : {}),
+      ...(filter.storeId
+        ? { userStores: { some: { storeId: filter.storeId } } }
+        : {}),
+    };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        select: USER_SELECT,
+        orderBy: { createdAt: 'desc' },
+        skip: filter.offset,
+        take: filter.limit,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return { items, total };
   }
 
   findById(id: string): Promise<UserWithStores | null> {
@@ -69,7 +99,7 @@ export class UsersRepository {
       select: { id: true },
     });
   }
-
+  // ======================update=======================================
   update(id: string, data: Prisma.UserUpdateInput): Promise<UserWithStores> {
     return this.prisma.user.update({
       where: { id },
@@ -77,7 +107,7 @@ export class UsersRepository {
       select: USER_SELECT,
     });
   }
-
+  // ======================delete=======================================
   delete(id: string): Promise<UserWithStores> {
     return this.prisma.user.delete({
       where: { id },
