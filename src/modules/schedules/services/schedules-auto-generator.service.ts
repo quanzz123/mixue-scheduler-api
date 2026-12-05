@@ -142,6 +142,7 @@ export class SchedulesAutoGeneratorService {
       workDateStr: string;
       period: ShiftPeriod;
       requiredStaff: number;
+      assignedCount: number;
       needed: number;
       hasLeader: boolean;
       primaryAvailableCount: number;
@@ -222,6 +223,7 @@ export class SchedulesAutoGeneratorService {
             workDateStr,
             period,
             requiredStaff,
+            assignedCount: pubInfo.count,
             needed,
             hasLeader: pubInfo.hasLeader,
             primaryAvailableCount: availableList.filter((pt) => pt.isPrimary).length,
@@ -241,12 +243,22 @@ export class SchedulesAutoGeneratorService {
       period: ShiftPeriod;
     }> = [];
 
-    const fillSlot = (slot: (typeof slotsToFill)[number], onlyPrimary: boolean) => {
-      if (slot.needed <= 0) {
+    const fillSlot = (
+      slot: (typeof slotsToFill)[number],
+      options: { onlyPrimary: boolean; maxTotalInSlot?: number },
+    ) => {
+      const { onlyPrimary, maxTotalInSlot } = options;
+      const targetCount =
+        maxTotalInSlot !== undefined
+          ? Math.min(slot.requiredStaff, maxTotalInSlot)
+          : slot.requiredStaff;
+      let toAdd = Math.max(0, targetCount - slot.assignedCount);
+
+      if (toAdd <= 0 || slot.needed <= 0) {
         return;
       }
 
-      if (!slot.hasLeader) {
+      if (!slot.hasLeader && toAdd > 0) {
         const leaders = onlyPrimary
           ? slot.shiftLeaders.filter((l) => l.isPrimary)
           : slot.shiftLeaders;
@@ -268,11 +280,13 @@ export class SchedulesAutoGeneratorService {
             period: slot.period,
           });
           slot.hasLeader = true;
+          slot.assignedCount += 1;
           slot.needed -= 1;
+          toAdd -= 1;
         }
       }
 
-      while (slot.needed > 0) {
+      while (toAdd > 0 && slot.needed > 0) {
         const availablePartTimers = slot.partTimers.filter(
           (pt) =>
             (!onlyPrimary || pt.isPrimary) &&
@@ -299,21 +313,36 @@ export class SchedulesAutoGeneratorService {
           workDate: slot.date,
           period: slot.period,
         });
+        slot.assignedCount += 1;
         slot.needed -= 1;
+        toAdd -= 1;
       }
     };
 
-    // Vòng 1: Ưu tiên xếp nhân viên CHÍNH (isPrimary = true) cho từng cửa hàng trước
-    slotsToFill.sort((a, b) => a.primaryAvailableCount - b.primaryAvailableCount);
-    for (const slot of slotsToFill) {
-      fillSlot(slot, true);
+    // Pha 1: Đảm bảo mỗi ca có tối thiểu 1 người trước (tránh để ca nào trống 0 người)
+    const emptySlots = slotsToFill.filter((slot) => slot.assignedCount === 0);
+    emptySlots.sort((a, b) => a.primaryAvailableCount - b.primaryAvailableCount);
+    for (const slot of emptySlots) {
+      fillSlot(slot, { onlyPrimary: true, maxTotalInSlot: 1 });
     }
 
-    // Vòng 2: Bổ sung các ca còn thiếu bằng nhân viên HỖ TRỢ (isPrimary = false)
-    const remainingSlots = slotsToFill.filter((slot) => slot.needed > 0);
+    const stillEmptySlots = emptySlots.filter((slot) => slot.assignedCount === 0);
+    stillEmptySlots.sort((a, b) => a.availablePartTimeCount - b.availablePartTimeCount);
+    for (const slot of stillEmptySlots) {
+      fillSlot(slot, { onlyPrimary: false, maxTotalInSlot: 1 });
+    }
+
+    // Pha 2: Lấp đầy định mức còn lại (ưu tiên nhân viên chính trước, hỗ trợ sau)
+    const slotsNeedingMore = slotsToFill.filter((slot) => slot.needed > 0);
+    slotsNeedingMore.sort((a, b) => a.primaryAvailableCount - b.primaryAvailableCount);
+    for (const slot of slotsNeedingMore) {
+      fillSlot(slot, { onlyPrimary: true });
+    }
+
+    const remainingSlots = slotsNeedingMore.filter((slot) => slot.needed > 0);
     remainingSlots.sort((a, b) => a.availablePartTimeCount - b.availablePartTimeCount);
     for (const slot of remainingSlots) {
-      fillSlot(slot, false);
+      fillSlot(slot, { onlyPrimary: false });
     }
 
     const shortages: ScheduleShortageDto[] = remainingSlots
