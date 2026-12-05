@@ -9,6 +9,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { StoresModule } from './modules/stores/stores.module';
 import { AvailabilitiesModule } from './modules/availabilities/availabilities.module';
+import { SchedulesModule } from './modules/schedules/schedules.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { AvailabilitiesModule } from './modules/availabilities/availabilities.mo
     UsersModule,
     StoresModule,
     AvailabilitiesModule,
+    SchedulesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
