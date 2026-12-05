@@ -8,6 +8,7 @@ import { PrismaModule } from './core/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { StoresModule } from './modules/stores/stores.module';
+import { AvailabilitiesModule } from './modules/availabilities/availabilities.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { StoresModule } from './modules/stores/stores.module';
     AuthModule,
     UsersModule,
     StoresModule,
+    AvailabilitiesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

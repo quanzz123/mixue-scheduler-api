@@ -1,0 +1,193 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { CreateAvailabilityDto } from '../dto/create-availability.dto';
+import { UpdateAvailabilityDto } from '../dto/update-availability.dto';
+import { AvailabilitiesExcelService } from './availabilities-excel.service';
+import { AvailabilitiesRepository, type UserWithAvailabilities } from '../availabilities.repository';
+import {
+  ImportAvailabilitiesDto,
+  ImportAvailabilitiesPreviewResponseDto,
+  QueryAvailabilitiesDto,
+  SyncAvailabilitiesDto,
+  UserAvailabilityResponseDto,
+} from '../dto';
+
+@Injectable()
+export class AvailabilitiesService {
+  constructor(
+    private readonly availabilitiesRepository: AvailabilitiesRepository,
+    private readonly availabilitiesExcelService: AvailabilitiesExcelService,
+  ) {}
+  create(createAvailabilityDto: CreateAvailabilityDto) {
+    return 'This action adds a new availability';
+  }
+  async syncBulk(dto: SyncAvailabilitiesDto): Promise<UserAvailabilityResponseDto[]> {
+    const { startDate, endDate } = this.parseDateRange(dto.startDate, dto.endDate);
+
+    // Kiểm tra không trùng userId trong payload
+    const userIds = dto.items.map((item) => item.userId);
+    const uniqueUserIds = [...new Set(userIds)];
+    if (uniqueUserIds.length !== userIds.length) {
+      throw new BadRequestException('Danh sách items có userId bị trùng lặp');
+    }
+
+    // Kiểm tra mọi workDate đều nằm trong khoảng [startDate, endDate]
+    for (const item of dto.items) {
+      for (const slot of item.slots) {
+        const workDate = new Date(slot.workDate);
+        if (workDate < startDate || workDate > endDate) {
+          throw new BadRequestException(
+            `Ngày ${slot.workDate} của nhân viên ${item.userId} nằm ngoài khoảng ${dto.startDate} - ${dto.endDate}`,
+          );
+        }
+      }
+    }
+
+    // Kiểm tra nhân viên hợp lệ (tồn tại, đang hoạt động, role PART_TIME)
+    const validUsers = await this.availabilitiesRepository.findValidPartTimeUserIds(uniqueUserIds);
+    if (validUsers.length !== uniqueUserIds.length) {
+      throw new NotFoundException('Có nhân viên không tồn tại, đã nghỉ việc hoặc không phải Part-time');
+    }
+
+    // Flatten thành danh sách record để ghi DB
+    const records = dto.items.flatMap((item) =>
+      item.slots.map((slot) => ({
+        userId: item.userId,
+        workDate: new Date(slot.workDate),
+        period: slot.period,
+      })),
+    );
+
+    const syncedUsers = await this.availabilitiesRepository.syncForUsers({
+      userIds: uniqueUserIds,
+      startDate,
+      endDate,
+      records,
+    });
+
+    return this.toUserAvailabilityResponses(syncedUsers);
+  }
+
+  async findAll(query: QueryAvailabilitiesDto): Promise<UserAvailabilityResponseDto[]> {
+    const { startDate, endDate } = this.parseDateRange(query.startDate, query.endDate);
+
+    const users = await this.availabilitiesRepository.findUsersWithAvailabilities({
+      startDate,
+      endDate,
+      storeId: query.storeId,
+      search: query.search,
+    });
+
+    return this.toUserAvailabilityResponses(users);
+  }
+
+  async exportTemplate(query: QueryAvailabilitiesDto): Promise<{
+    buffer: Buffer;
+    filename: string;
+  }> {
+    const { startDate, endDate } = this.parseDateRange(query.startDate, query.endDate, 31);
+
+    const users = await this.availabilitiesRepository.findUsersWithAvailabilities({
+      startDate,
+      endDate,
+      storeId: query.storeId,
+      search: query.search,
+    });
+
+    const buffer = await this.availabilitiesExcelService.buildTemplateBuffer({
+      users,
+      startDate,
+      endDate,
+    });
+
+    return {
+      buffer,
+      filename: `lich-ranh-mau-${query.startDate}_${query.endDate}.xlsx`,
+    };
+  }
+
+  async importPreview(
+    file: { originalname: string; mimetype: string; buffer: Buffer } | undefined,
+    dto: ImportAvailabilitiesDto,
+  ): Promise<ImportAvailabilitiesPreviewResponseDto> {
+    if (!file) {
+      throw new BadRequestException('Vui lòng đính kèm file Excel (.xlsx)');
+    }
+
+    const isExcel =
+      file.originalname.toLowerCase().endsWith('.xlsx') ||
+      file.mimetype ===
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    if (!isExcel) {
+      throw new BadRequestException('Chỉ hỗ trợ định dạng file .xlsx');
+    }
+
+    const { startDate, endDate } = this.parseDateRange(dto.startDate, dto.endDate, 31);
+    const activeUsers = await this.availabilitiesRepository.findAllActivePartTimeUsers();
+
+    return this.availabilitiesExcelService.parseAndValidateImport({
+      buffer: file.buffer,
+      startDate,
+      endDate,
+      activeUsers,
+    });
+  }
+
+  private parseDateRange(
+    start: string,
+    end: string,
+    maxDays?: number,
+  ): { startDate: Date; endDate: Date } {
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+
+    if (startDate > endDate) {
+      throw new BadRequestException('startDate phải nhỏ hơn hoặc bằng endDate');
+    }
+
+    if (maxDays !== undefined) {
+      const diffDays =
+        Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+      if (diffDays > maxDays) {
+        throw new BadRequestException(`Khoảng ngày không được vượt quá ${maxDays} ngày`);
+      }
+    }
+
+    return { startDate, endDate };
+  }
+
+  private toUserAvailabilityResponses(
+    users: UserWithAvailabilities[],
+  ): UserAvailabilityResponseDto[] {
+    return users.map((u) => ({
+      user: {
+        id: u.id,
+        fullName: u.fullName,
+        phone: u.phone,
+        role: u.role,
+        maxHoursPerWeek: u.maxHoursPerWeek,
+        isActive: u.isActive,
+        stores: u.userStores.map((us) => ({
+          id: us.store.id,
+          name: us.store.name,
+          isPrimary: us.isPrimary,
+        })),
+      },
+      slots: u.availabilities.map((slot) => ({
+        workDate: slot.workDate.toISOString().slice(0, 10),
+        period: slot.period,
+      })),
+    }));
+  }
+
+  findOne(id: number) {
+    return `This action returns a #${id} availability`;
+  }
+
+  update(id: number, updateAvailabilityDto: UpdateAvailabilityDto) {
+    return `This action updates a #${id} availability`;
+  }
+
+  remove(id: number) {
+    return `This action removes a #${id} availability`;
+  }
+}
