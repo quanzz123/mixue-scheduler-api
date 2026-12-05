@@ -7,6 +7,7 @@ import {
   ImportAvailabilitiesDto,
   ImportAvailabilitiesPreviewResponseDto,
   QueryAvailabilitiesDto,
+  QueryUserAvailabilityDto,
   SyncAvailabilitiesDto,
   UserAvailabilityResponseDto,
 } from '../dto';
@@ -16,9 +17,74 @@ export class AvailabilitiesService {
   constructor(
     private readonly availabilitiesRepository: AvailabilitiesRepository,
     private readonly availabilitiesExcelService: AvailabilitiesExcelService,
-  ) {}
-  create(createAvailabilityDto: CreateAvailabilityDto) {
-    return 'This action adds a new availability';
+  ) { }
+  async create(
+    userId: string,
+    dto: CreateAvailabilityDto,
+  ): Promise<UserAvailabilityResponseDto> {
+    const { startDate, endDate } = this.parseDateRange(dto.startDate, dto.endDate, 31);
+
+    for (const slot of dto.slots) {
+      const workDate = new Date(slot.workDate);
+      if (workDate < startDate || workDate > endDate) {
+        throw new BadRequestException(
+          `Ngày ${slot.workDate} nằm ngoài khoảng ${dto.startDate} - ${dto.endDate}`,
+        );
+      }
+    }
+
+    const records = dto.slots.map((slot) => ({
+      userId,
+      workDate: new Date(slot.workDate),
+      period: slot.period,
+    }));
+
+    const [syncedUser] = await this.availabilitiesRepository.syncForUsers({
+      userIds: [userId],
+      startDate,
+      endDate,
+      records,
+    });
+
+    return this.toUserAvailabilityResponses([syncedUser])[0];
+  }
+
+  async findByUser(
+    userId: string,
+    query: QueryUserAvailabilityDto,
+  ): Promise<UserAvailabilityResponseDto> {
+    if ((query.startDate && !query.endDate) || (!query.startDate && query.endDate)) {
+      throw new BadRequestException('Cần truyền đủ cả startDate và endDate');
+    }
+
+    const range =
+      query.startDate && query.endDate
+        ? this.parseDateRange(query.startDate, query.endDate)
+        : undefined;
+
+    const user = await this.availabilitiesRepository.findUserWithAvailabilitiesById(
+      userId,
+      range?.startDate,
+      range?.endDate,
+    );
+
+    if (!user) {
+      throw new NotFoundException('Nhân viên Part-time không tồn tại hoặc đã nghỉ việc');
+    }
+
+    return this.toUserAvailabilityResponses([user])[0];
+  }
+
+  async updateByUser(
+    userId: string,
+    dto: CreateAvailabilityDto,
+  ): Promise<UserAvailabilityResponseDto> {
+    const validUsers = await this.availabilitiesRepository.findValidPartTimeUserIds([userId]);
+    if (validUsers.length === 0) {
+      throw new NotFoundException('Nhân viên Part-time không tồn tại hoặc đã nghỉ việc');
+    }
+
+    return this.create(userId, dto);
   }
   async syncBulk(dto: SyncAvailabilitiesDto): Promise<UserAvailabilityResponseDto[]> {
     const { startDate, endDate } = this.parseDateRange(dto.startDate, dto.endDate);
@@ -116,7 +182,7 @@ export class AvailabilitiesService {
     const isExcel =
       file.originalname.toLowerCase().endsWith('.xlsx') ||
       file.mimetype ===
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     if (!isExcel) {
       throw new BadRequestException('Chỉ hỗ trợ định dạng file .xlsx');
     }

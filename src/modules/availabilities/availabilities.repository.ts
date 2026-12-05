@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, Role, ShiftPeriod } from '@prisma/client';
 import { PrismaService } from '../../core/prisma/prisma.service';
 
-const buildUserAvailabilitySelect = (startDate: Date, endDate: Date) =>
+const buildUserAvailabilitySelect = (startDate?: Date, endDate?: Date) =>
   ({
     id: true,
     fullName: true,
@@ -23,9 +23,13 @@ const buildUserAvailabilitySelect = (startDate: Date, endDate: Date) =>
       orderBy: [{ isPrimary: 'desc' }, { store: { name: 'asc' } }],
     },
     availabilities: {
-      where: {
-        workDate: { gte: startDate, lte: endDate },
-      },
+      ...(startDate && endDate
+        ? {
+            where: {
+              workDate: { gte: startDate, lte: endDate },
+            },
+          }
+        : {}),
       select: {
         workDate: true,
         period: true,
@@ -50,6 +54,21 @@ export class AvailabilitiesRepository {
         role: Role.PART_TIME,
       },
       select: { id: true },
+    });
+  }
+
+  findUserWithAvailabilitiesById(
+    userId: string,
+    startDate?: Date,
+    endDate?: Date,
+  ): Promise<UserWithAvailabilities | null> {
+    return this.prisma.user.findFirst({
+      where: {
+        id: userId,
+        isActive: true,
+        role: Role.PART_TIME,
+      },
+      select: buildUserAvailabilitySelect(startDate, endDate),
     });
   }
 

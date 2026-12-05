@@ -1,10 +1,9 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
-  Patch,
+  ParseUUIDPipe,
   Post,
   Put,
   Query,
@@ -26,18 +25,18 @@ import {
 } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import type { Response } from 'express';
-import { ApiSuccessResponse, Roles } from '../../common/decorators';
+import { ApiSuccessResponse, CurrentUser, type RequestUser, Roles } from '../../common/decorators';
 import { JwtAuthGuard, RolesGuard } from '../../common/guards';
 import { AvailabilitiesService } from './services';
 import {
   ImportAvailabilitiesDto,
   ImportAvailabilitiesPreviewResponseDto,
   QueryAvailabilitiesDto,
+  QueryUserAvailabilityDto,
   SyncAvailabilitiesDto,
   UserAvailabilityResponseDto,
 } from './dto';
 import { CreateAvailabilityDto } from './dto/create-availability.dto';
-import { UpdateAvailabilityDto } from './dto/update-availability.dto';
 
 @ApiTags('Availabilities')
 @ApiBearerAuth()
@@ -47,8 +46,18 @@ export class AvailabilitiesController {
   constructor(private readonly availabilitiesService: AvailabilitiesService) { }
 
   @Post()
-  create(@Body() createAvailabilityDto: CreateAvailabilityDto) {
-    return this.availabilitiesService.create(createAvailabilityDto);
+  @Roles(Role.PART_TIME)
+  @ApiOperation({ summary: 'Nhân viên Part-time tự đăng ký / cập nhật lịch rảnh theo tuần' })
+  @ApiSuccessResponse(UserAvailabilityResponseDto, {
+    status: 201,
+    description: 'Đăng ký lịch rảnh thành công',
+  })
+  @ApiResponse({ status: 400, description: 'Khoảng ngày hoặc slot không hợp lệ' })
+  create(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: CreateAvailabilityDto,
+  ) {
+    return this.availabilitiesService.create(user.id, dto);
   }
 
   @Get()
@@ -117,15 +126,58 @@ export class AvailabilitiesController {
     return this.availabilitiesService.importPreview(file, dto);
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.availabilitiesService.findOne(+id);
+  @Get('me')
+  @Roles(Role.PART_TIME)
+  @ApiOperation({ summary: 'Nhân viên xem lịch rảnh đã đăng ký của bản thân' })
+  @ApiSuccessResponse(UserAvailabilityResponseDto, {
+    description: 'Thông tin nhân viên và toàn bộ lịch rảnh đã đăng ký',
+  })
+  findMine(
+    @CurrentUser() user: RequestUser,
+    @Query() query: QueryUserAvailabilityDto,
+  ) {
+    return this.availabilitiesService.findByUser(user.id, query);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateAvailabilityDto: UpdateAvailabilityDto) {
-    return this.availabilitiesService.update(+id, updateAvailabilityDto);
+  @Put('me')
+  @Roles(Role.PART_TIME)
+  @ApiOperation({ summary: 'Nhân viên tự cập nhật lại lịch rảnh theo tuần' })
+  @ApiSuccessResponse(UserAvailabilityResponseDto, {
+    description: 'Cập nhật lịch rảnh thành công',
+  })
+  @ApiResponse({ status: 400, description: 'Khoảng ngày hoặc slot không hợp lệ' })
+  updateMine(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: CreateAvailabilityDto,
+  ) {
+    return this.availabilitiesService.create(user.id, dto);
   }
+
+  @Get('user/:userId')
+  @Roles(Role.ADMIN, Role.SHIFT_LEADER)
+  @ApiOperation({ summary: 'Xem toàn bộ lịch rảnh của 1 nhân viên (ADMIN, SHIFT_LEADER)' })
+  @ApiSuccessResponse(UserAvailabilityResponseDto)
+  @ApiResponse({ status: 404, description: 'Nhân viên không tồn tại' })
+  findByUser(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Query() query: QueryUserAvailabilityDto,
+  ) {
+    return this.availabilitiesService.findByUser(userId, query);
+  }
+
+  @Put('user/:userId')
+  @Roles(Role.ADMIN, Role.SHIFT_LEADER)
+  @ApiOperation({ summary: 'Sửa lịch rảnh theo tuần cho 1 nhân viên (ADMIN, SHIFT_LEADER)' })
+  @ApiSuccessResponse(UserAvailabilityResponseDto)
+  @ApiResponse({ status: 400, description: 'Khoảng ngày hoặc slot không hợp lệ' })
+  @ApiResponse({ status: 404, description: 'Nhân viên không tồn tại' })
+  updateByUser(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() dto: CreateAvailabilityDto,
+  ) {
+    return this.availabilitiesService.updateByUser(userId, dto);
+  }
+
   @Put('bulk-sync')
   @Roles(Role.ADMIN, Role.SHIFT_LEADER)
   @ApiOperation({ summary: 'Đồng bộ lịch rảnh theo tuần cho nhiều nhân viên (ADMIN, SHIFT_LEADER)' })
@@ -139,8 +191,18 @@ export class AvailabilitiesController {
     return this.availabilitiesService.syncBulk(dto);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.availabilitiesService.remove(+id);
-  }
+  // @Get(':id')
+  // findOne(@Param('id') id: string) {
+  //   return this.availabilitiesService.findOne(+id);
+  // }
+
+  // @Patch(':id')
+  // update(@Param('id') id: string, @Body() updateAvailabilityDto: UpdateAvailabilityDto) {
+  //   return this.availabilitiesService.update(+id, updateAvailabilityDto);
+  // }
+
+  // @Delete(':id')
+  // remove(@Param('id') id: string) {
+  //   return this.availabilitiesService.remove(+id);
+  // }
 }
