@@ -10,6 +10,7 @@ import {
 import { JwtAuthGuard, RolesGuard } from '../../../common/guards';
 import {
   AutoGenerateSchedulesDto,
+  AutoGenerateSchedulesResponseDto,
   PublishSchedulesDto,
   PublishSchedulesResponseDto,
   QueryMySchedulesDto,
@@ -79,6 +80,12 @@ export class SchedulesController {
   @Post('auto-generate')
   @Roles(Role.ADMIN, Role.SHIFT_LEADER)
   @ApiOperation({ summary: 'Gợi ý xếp lịch tự động (DRAFT) cho cửa hàng (ADMIN, SHIFT_LEADER)' })
+  @ApiSuccessResponse(AutoGenerateSchedulesResponseDto, {
+    status: 201,
+    description: 'Xếp lịch nháp tự động thành công, kèm danh sách ca thiếu người (nếu có)',
+  })
+  @ApiResponse({ status: 400, description: 'Khoảng ngày không hợp lệ' })
+  @ApiResponse({ status: 404, description: 'Cửa hàng không tồn tại' })
   autoGenerate(@Body() dto: AutoGenerateSchedulesDto) {
     return this.schedulesService.autoGenerate(dto);
   }

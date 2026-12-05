@@ -7,6 +7,7 @@ import {
 import { Role, ScheduleStatus } from '@prisma/client';
 import {
   AutoGenerateSchedulesDto,
+  AutoGenerateSchedulesResponseDto,
   PublishSchedulesDto,
   PublishSchedulesResponseDto,
   QueryMySchedulesDto,
@@ -213,8 +214,10 @@ export class SchedulesService {
     return { publishedCount };
   }
 
-  autoGenerate(_dto: AutoGenerateSchedulesDto) {
-    return this.schedulesAutoGeneratorService.autoGenerate();
+  autoGenerate(
+    dto: AutoGenerateSchedulesDto,
+  ): Promise<AutoGenerateSchedulesResponseDto> {
+    return this.schedulesAutoGeneratorService.autoGenerate(dto);
   }
 
   private parseDateRange(
