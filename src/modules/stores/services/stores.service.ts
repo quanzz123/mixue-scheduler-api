@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { AssignStaffBulkDto, AssignStaffDto, CreateStoreDto, QueryStoreDto, QueryStoreStaffDto, StoreResponseDto, StoreStaffResponseDto, SyncStoreStaffDto, UpdateStoreDto } from './dto';
-import { StoresRepository, UserStoreWithUser, type StoreWithCount } from './stores.repository';
-import { PaginatedResult } from '../../common/dto';
+import { AssignStaffBulkDto, AssignStaffDto, CreateStoreDto, QueryStoreDto, QueryStoreStaffDto, StoreResponseDto, StoreStaffResponseDto, SyncStoreStaffDto, UpdateStoreDto } from '../dto';
+import { StoresRepository, UserStoreWithUser, type StoreWithCount } from '../repositories';
+import { PaginatedResult } from '../../../common/dto';
 import { threadCpuUsage } from 'process';
 
 @Injectable()

@@ -1,11 +1,16 @@
 import { Module } from '@nestjs/common';
-import { StoresService } from './stores.service';
-import { StoresController } from './stores.controller';
-import { StoresRepository } from './stores.repository';
+import { StoreShiftRequirementsController, StoresController } from './controllers';
+import { StoreShiftRequirementsRepository, StoresRepository } from './repositories';
+import { StoreShiftRequirementsService, StoresService } from './services';
 
 @Module({
-  controllers: [StoresController],
-  providers: [StoresService, StoresRepository],
-  exports: [StoresService],
+  controllers: [StoresController, StoreShiftRequirementsController],
+  providers: [
+    StoresService,
+    StoresRepository,
+    StoreShiftRequirementsService,
+    StoreShiftRequirementsRepository,
+  ],
+  exports: [StoresService, StoreShiftRequirementsService],
 })
 export class StoresModule {}
