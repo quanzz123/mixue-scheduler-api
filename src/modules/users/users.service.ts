@@ -73,6 +73,7 @@ export class UsersService {
     const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
     const user = await this.usersRepository.update(id, {
       password: hashedPassword,
+      tokenVersion: { increment: 1 },
     });
 
     return this.toUserResponse(user);

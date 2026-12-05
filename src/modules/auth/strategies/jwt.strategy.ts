@@ -9,6 +9,7 @@ export interface JwtPayload {
   sub: string;
   phone: string;
   role: string;
+  tokenVersion: number;
 }
 
 @Injectable()
@@ -35,6 +36,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         role: true,
         maxHoursPerWeek: true,
         isActive: true,
+        tokenVersion: true,
       },
     });
 
@@ -42,6 +44,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã ngừng hoạt động');
     }
 
-    return user;
+    if (payload.tokenVersion !== user.tokenVersion) {
+      throw new UnauthorizedException('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại');
+    }
+
+    const { tokenVersion: _tokenVersion, ...safeUser } = user;
+    return safeUser;
   }
 }

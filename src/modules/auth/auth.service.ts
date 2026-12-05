@@ -34,6 +34,7 @@ export class AuthService {
       sub: user.id,
       phone: user.phone,
       role: user.role,
+      tokenVersion: user.tokenVersion,
     };
 
     return {

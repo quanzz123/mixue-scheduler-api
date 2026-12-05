@@ -45,6 +45,7 @@ model User {
   role            Role     @default(PART_TIME)
   maxHoursPerWeek Int      @default(24) // Trưởng ca: 48h (6 ngày x 8h), Part-time: 20-24h
   isActive        Boolean  @default(true) // true = đang làm việc, false = ngừng hoạt động / đã nghỉ
+  tokenVersion    Int      @default(0) // Tăng +1 khi đổi/reset mật khẩu để vô hiệu hóa JWT cũ
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
