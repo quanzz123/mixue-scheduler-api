@@ -25,10 +25,17 @@ import {
 } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import type { Response } from 'express';
-import { ApiSuccessResponse, CurrentUser, type RequestUser, Roles } from '../../common/decorators';
+import {
+  ApiPaginatedResponse,
+  ApiSuccessResponse,
+  CurrentUser,
+  type RequestUser,
+  Roles,
+} from '../../common/decorators';
 import { JwtAuthGuard, RolesGuard } from '../../common/guards';
 import { AvailabilitiesService } from './services';
 import {
+  AvailabilitiesFilterDto,
   ImportAvailabilitiesDto,
   ImportAvailabilitiesPreviewResponseDto,
   QueryAvailabilitiesDto,
@@ -62,11 +69,11 @@ export class AvailabilitiesController {
 
   @Get()
   @Roles(Role.ADMIN, Role.SHIFT_LEADER)
-  @ApiOperation({ summary: 'Lấy danh sách lịch rảnh theo tuần (ADMIN, SHIFT_LEADER)' })
-  @ApiSuccessResponse(UserAvailabilityResponseDto, {
-    isArray: true,
-    description: 'Danh sách lịch rảnh gom nhóm theo từng nhân viên',
-  })
+  @ApiOperation({ summary: 'Lấy danh sách lịch rảnh theo tuần có phân trang (ADMIN, SHIFT_LEADER)' })
+  @ApiPaginatedResponse(
+    UserAvailabilityResponseDto,
+    'Danh sách lịch rảnh theo tuần có phân trang',
+  )
   @ApiResponse({ status: 400, description: 'Khoảng ngày không hợp lệ' })
   findAll(@Query() query: QueryAvailabilitiesDto) {
     return this.availabilitiesService.findAll(query);
@@ -79,7 +86,7 @@ export class AvailabilitiesController {
   @ApiResponse({ status: 200, description: 'File Excel mẫu (.xlsx)' })
   @ApiResponse({ status: 400, description: 'Khoảng ngày không hợp lệ' })
   async exportTemplate(
-    @Query() query: QueryAvailabilitiesDto,
+    @Query() query: AvailabilitiesFilterDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
     const { buffer, filename } = await this.availabilitiesService.exportTemplate(query);

@@ -95,11 +95,52 @@ export class AvailabilitiesRepository {
     storeId?: string;
     search?: string;
   }): Promise<UserWithAvailabilities[]> {
-    const { startDate, endDate, storeId, search } = filter;
+    const where = await this.buildPartTimeUsersWhere(filter);
+    if (!where) {
+      return [];
+    }
 
+    return this.prisma.user.findMany({
+      where,
+      select: buildUserAvailabilitySelect(filter.startDate, filter.endDate),
+      orderBy: { fullName: 'asc' },
+    });
+  }
+
+  async findUsersWithAvailabilitiesPaginated(filter: {
+    startDate: Date;
+    endDate: Date;
+    storeId?: string;
+    search?: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: UserWithAvailabilities[]; total: number }> {
+    const where = await this.buildPartTimeUsersWhere(filter);
+    if (!where) {
+      return { items: [], total: 0 };
+    }
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        select: buildUserAvailabilitySelect(filter.startDate, filter.endDate),
+        orderBy: { fullName: 'asc' },
+        skip: filter.offset,
+        take: filter.limit,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return { items, total };
+  }
+
+  private async buildPartTimeUsersWhere(filter: {
+    storeId?: string;
+    search?: string;
+  }): Promise<Prisma.UserWhereInput | null> {
     let matchedUserIds: string[] | undefined;
-    if (search?.trim()) {
-      const pattern = `%${search.trim()}%`;
+    if (filter.search?.trim()) {
+      const pattern = `%${filter.search.trim()}%`;
       const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
         SELECT id
         FROM "User"
@@ -112,20 +153,16 @@ export class AvailabilitiesRepository {
       `;
       matchedUserIds = rows.map((r) => r.id);
       if (matchedUserIds.length === 0) {
-        return [];
+        return null;
       }
     }
 
-    return this.prisma.user.findMany({
-      where: {
-        isActive: true,
-        role: Role.PART_TIME,
-        ...(matchedUserIds ? { id: { in: matchedUserIds } } : {}),
-        ...(storeId ? { userStores: { some: { storeId } } } : {}),
-      },
-      select: buildUserAvailabilitySelect(startDate, endDate),
-      orderBy: { fullName: 'asc' },
-    });
+    return {
+      isActive: true,
+      role: Role.PART_TIME,
+      ...(matchedUserIds ? { id: { in: matchedUserIds } } : {}),
+      ...(filter.storeId ? { userStores: { some: { storeId: filter.storeId } } } : {}),
+    };
   }
 
   async syncForUsers(params: {
