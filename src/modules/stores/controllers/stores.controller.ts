@@ -1,10 +1,10 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Query, ParseUUIDPipe, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
-import { ApiPaginatedResponse, ApiSuccessResponse, Roles } from '../../common/decorators';
-import { JwtAuthGuard, RolesGuard } from '../../common/guards';
-import { StoresService } from './stores.service';
-import { AssignStaffBulkDto, AssignStaffDto, CreateStoreDto, QueryStoreDto, QueryStoreStaffDto, StoreResponseDto, StoreStaffResponseDto, SyncStoreStaffDto, UpdateStoreDto } from './dto';
+import { ApiPaginatedResponse, ApiSuccessResponse, Roles } from '../../../common/decorators';
+import { JwtAuthGuard, RolesGuard } from '../../../common/guards';
+import { StoresService } from '../services';
+import { AssignStaffBulkDto, AssignStaffDto, CreateStoreDto, QueryStoreDto, QueryStoreStaffDto, StoreResponseDto, StoreStaffResponseDto, SyncStoreStaffDto, UpdateStoreDto } from '../dto';
 
 @ApiTags('Stores')
 @ApiBearerAuth()

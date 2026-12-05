@@ -6,3 +6,4 @@ export * from './assign-staff.dto';
 export * from './store-staff-response.dto';
 export * from './query-store-staff.dto';
 export * from './sync-store-staff.dto';
+export * from './shift-requirement.dto'
