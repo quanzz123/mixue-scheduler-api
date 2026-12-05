@@ -89,6 +89,12 @@ export class PublishSchedulesResponseDto {
 }
 
 export class ScheduleShortageDto {
+  @ApiProperty({ example: '57da0e88-a330-44fe-ada9-64b35d6b401b' })
+  storeId!: string;
+
+  @ApiProperty({ example: 'Mixue Cơ sở 1 - Lê Duẩn' })
+  storeName!: string;
+
   @ApiProperty({ example: '2026-12-07' })
   workDate!: string;
 

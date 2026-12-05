@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Role, ScheduleStatus } from '@prisma/client';
 import {
+  AutoGenerateBulkSchedulesDto,
   AutoGenerateSchedulesDto,
   AutoGenerateSchedulesResponseDto,
   PublishSchedulesDto,
@@ -218,6 +219,12 @@ export class SchedulesService {
     dto: AutoGenerateSchedulesDto,
   ): Promise<AutoGenerateSchedulesResponseDto> {
     return this.schedulesAutoGeneratorService.autoGenerate(dto);
+  }
+
+  autoGenerateBulk(
+    dto: AutoGenerateBulkSchedulesDto,
+  ): Promise<AutoGenerateSchedulesResponseDto> {
+    return this.schedulesAutoGeneratorService.autoGenerateBulk(dto);
   }
 
   private parseDateRange(
