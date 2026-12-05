@@ -14,9 +14,9 @@ Bộ tài liệu mô tả kiến trúc mã nguồn và thiết kế cơ sở d�
 3. [Hướng dẫn Deploy lên VPS (Docker)](./deploy-vps.md)
    - Cài Docker, mở Firewall, cấu hình `.env` trên VPS
    - Build/run với `docker-compose.prod.yml`, tạo tài khoản `ADMIN` và cập nhật code
-4. [Thuật toán Xếp lịch Tự động (`auto-generate`)](./auto-scheduling.md)
-   - Quy tắc lọc ràng buộc cứng, sắp xếp ca theo độ khan hiếm (MRV)
-   - Tiêu chí ưu tiên chọn Trưởng ca / Part-time và xử lý ca thiếu người (`shortages`)
+4. [Thuật toán Xếp lịch Tự động (`auto-generate` & `auto-generate-bulk`)](./auto-scheduling.md)
+   - Thuật toán 2 vòng (giữ nhân viên chính trước, luân chuyển hỗ trợ sau) và sắp xếp theo độ khan hiếm (MRV)
+   - Chế độ preview-only, quy tắc `maxHoursPerWeek` và xử lý ca thiếu người (`shortages`)
 
 ## Khởi chạy nhanh (Local Dev)
 
