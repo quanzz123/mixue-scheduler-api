@@ -10,6 +10,7 @@ Tài liệu mô tả toàn bộ `enum`, `model`, ý nghĩa từng trường và 
 erDiagram
     Store ||--o{ UserStore : "has (1-N)"
     User ||--o{ UserStore : "assigned (1-N)"
+    Store ||--o{ StoreShiftRequirement : "configures (1-N)"
     Store ||--o{ Schedule : "has (1-N)"
     User ||--o{ Availability : "registers (1-N)"
     User ||--o{ Schedule : "assigned to (1-N)"
@@ -57,6 +58,7 @@ Lưu thông tin các chi nhánh cửa hàng và định mức nhân sự mỗi c
 
 **Quan hệ:**
 - `userStores`: Danh sách phân công nhân viên vào cơ sở (`UserStore[]`).
+- `shiftRequirements`: Định mức nhân sự riêng theo Thứ và Buổi (`StoreShiftRequirement[]`).
 - `schedules`: Danh sách lịch phân công tại cơ sở (`Schedule[]`).
 
 ---
@@ -132,3 +134,51 @@ Lưu kết quả phân công nhân viên vào từng buổi theo từng ngày t�
 **Ràng buộc đặc biệt:**
 - `@@unique([userId, workDate, period])`: Khóa cứng — 1 nhân viên chỉ làm tối đa 1 quán trong cùng 1 buổi của ngày đó.
 - Khi xóa `Store` hoặc `User`, bản ghi `Schedule` liên quan tự động bị xóa (`Cascade`).
+
+---
+
+### `StoreShiftRequirement` — Định mức nhân sự theo Thứ & Buổi
+Cấu hình số nhân sự cần cho từng ngày trong tuần và từng buổi của cửa hàng. Nếu ca nào chưa cấu hình trong bảng này, hệ thống tự lấy giá trị mặc định `Store.staffPerShift`.
+
+| Trường | Kiểu dữ liệu | Ràng buộc / Mặc định | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `id` | `String` | `@id @default(uuid())` | Khóa chính UUID |
+| `storeId` | `String` | FK → `Store.id` (`onDelete: Cascade`) | ID cửa hàng |
+| `dayOfWeek` | `Int` | `0..6` | Thứ trong tuần (`0` = Chủ nhật, `1` = Thứ 2, ..., `6` = Thứ 7) |
+| `period` | `ShiftPeriod` | Bắt buộc | Buổi làm việc (`MORNING`, `AFTERNOON`, `EVENING`) |
+| `requiredStaff` | `Int` | Bắt buộc | Số nhân sự cần cho ca này |
+
+**Ràng buộc đặc biệt:**
+- `@@unique([storeId, dayOfWeek, period])`: Mỗi cửa hàng chỉ có 1 dòng định mức cho mỗi cặp `(dayOfWeek, period)`.
+- Khi xóa `Store`, các dòng định mức liên quan tự động bị xóa (`Cascade`).
+
+---
+
+## 4. Quy trình Migrate khi thêm / sửa bảng mới
+
+### Trên máy cá nhân (Development)
+1. **Chỉnh sửa schema** tại [prisma/schema.prisma](../prisma/schema.prisma) và kiểm tra cú pháp:
+   ```bash
+   npx prisma validate
+   ```
+2. **Tạo file migration và áp dụng xuống DB local** (lệnh này tự động chạy `prisma generate` để cập nhật `@prisma/client`):
+   ```bash
+   npx prisma migrate dev --name add_store_shift_requirement
+   ```
+   *(Thay `add_store_shift_requirement` bằng tên mô tả ngắn gọn thay đổi của bạn.)*
+3. **Commit lên Git:** Nhớ commit cả `prisma/schema.prisma` lẫn thư mục migration mới sinh ra trong `prisma/migrations/`.
+
+### Trên VPS (Production)
+> [!CAUTION]
+> Tuyệt đối **không** chạy `prisma migrate dev` trên VPS/Production vì có thể reset hoặc làm mất dữ liệu thật. Chỉ dùng `prisma migrate deploy`.
+
+- **Nếu deploy bằng Docker** (theo [deploy-vps.md](./deploy-vps.md)): Chỉ cần `git pull` và chạy `docker compose -f docker-compose.prod.yml up -d --build`, container sẽ tự chạy `npx prisma migrate deploy`.
+- **Nếu chạy trực tiếp bằng Node / PM2:**
+  ```bash
+  git pull
+  cd be
+  npx prisma migrate deploy
+  npx prisma generate
+  npm run build
+  pm2 restart <tên-process-be>
+  ```

@@ -32,8 +32,9 @@ model Store {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  userStores UserStore[]
-  schedules  Schedule[]
+  userStores        UserStore[]
+  shiftRequirements StoreShiftRequirement[]
+  schedules         Schedule[]
 }
 
 model User {
@@ -90,4 +91,16 @@ model Schedule {
 
   // Khóa cứng: 1 nhân viên chỉ làm tối đa 1 quán trong cùng 1 buổi của ngày đó
   @@unique([userId, workDate, period])
+}
+
+// Định mức nhân sự cần cho từng Thứ + Buổi của cửa hàng (fallback về Store.staffPerShift nếu chưa cấu hình)
+model StoreShiftRequirement {
+  id            String      @id @default(uuid())
+  storeId       String
+  store         Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  dayOfWeek     Int         // 0 = Chủ nhật, 1 = Thứ 2, ..., 6 = Thứ 7
+  period        ShiftPeriod
+  requiredStaff Int
+
+  @@unique([storeId, dayOfWeek, period])
 }
