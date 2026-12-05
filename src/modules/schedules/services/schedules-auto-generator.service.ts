@@ -18,6 +18,7 @@ const PERIOD_ORDER: ShiftPeriod[] = [
 interface StaffCandidate {
   id: string;
   fullName: string;
+  phone: string;
   role: Role;
   maxHoursPerWeek: number;
   isPrimary: boolean;
@@ -116,6 +117,7 @@ export class SchedulesAutoGeneratorService {
       const candidate: StaffCandidate = {
         id: us.user.id,
         fullName: us.user.fullName,
+        phone: us.user.phone,
         role: us.user.role,
         maxHoursPerWeek: us.user.maxHoursPerWeek,
         isPrimary: us.isPrimary,
@@ -255,15 +257,47 @@ export class SchedulesAutoGeneratorService {
       return PERIOD_ORDER.indexOf(a.period) - PERIOD_ORDER.indexOf(b.period);
     });
 
-    const syncedRecords = await this.schedulesRepository.syncDraftForStores({
-      storeIds: [dto.storeId],
-      startDate,
-      endDate,
-      records: draftRecords,
+    const candidateMap = new Map(
+      [...shiftLeaders, ...partTimers].map((c) => [c.id, c]),
+    );
+
+    const draftItems: ScheduleItemResponseDto[] = draftRecords.map((r) => {
+      const workDate = this.formatIsoDate(r.workDate);
+      const user = candidateMap.get(r.userId)!;
+      return {
+        id: `preview-${dto.storeId}-${workDate}-${r.period}-${r.userId}`,
+        storeId: dto.storeId,
+        userId: r.userId,
+        workDate,
+        period: r.period,
+        status: ScheduleStatus.DRAFT,
+        user: {
+          id: user.id,
+          fullName: user.fullName,
+          phone: user.phone,
+          role: user.role,
+          maxHoursPerWeek: user.maxHoursPerWeek,
+        },
+        store: {
+          id: context.id,
+          name: context.name,
+        },
+      };
     });
 
+    const items = [...this.toItemResponses(publishedInStore), ...draftItems].sort(
+      (a, b) => {
+        if (a.workDate !== b.workDate) {
+          return a.workDate.localeCompare(b.workDate);
+        }
+        const pDiff = PERIOD_ORDER.indexOf(a.period) - PERIOD_ORDER.indexOf(b.period);
+        if (pDiff !== 0) return pDiff;
+        return a.user.fullName.localeCompare(b.user.fullName, 'vi');
+      },
+    );
+
     return {
-      items: this.toItemResponses(syncedRecords),
+      items,
       shortages,
     };
   }
