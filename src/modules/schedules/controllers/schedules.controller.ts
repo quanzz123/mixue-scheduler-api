@@ -79,10 +79,12 @@ export class SchedulesController {
 
   @Post('auto-generate')
   @Roles(Role.ADMIN, Role.SHIFT_LEADER)
-  @ApiOperation({ summary: 'Gợi ý xếp lịch tự động (DRAFT) cho cửa hàng (ADMIN, SHIFT_LEADER)' })
+  @ApiOperation({
+    summary: 'Gợi ý xếp lịch tự động cho cửa hàng (chỉ trả về preview, chưa lưu DB)',
+  })
   @ApiSuccessResponse(AutoGenerateSchedulesResponseDto, {
     status: 201,
-    description: 'Xếp lịch nháp tự động thành công, kèm danh sách ca thiếu người (nếu có)',
+    description: 'Danh sách gợi ý xếp lịch và các ca thiếu người (nếu có)',
   })
   @ApiResponse({ status: 400, description: 'Khoảng ngày không hợp lệ' })
   @ApiResponse({ status: 404, description: 'Cửa hàng không tồn tại' })
