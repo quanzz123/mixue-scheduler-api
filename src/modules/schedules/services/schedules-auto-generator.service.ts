@@ -32,7 +32,7 @@ export class SchedulesAutoGeneratorService {
   autoGenerate(
     dto: AutoGenerateSchedulesDto,
   ): Promise<AutoGenerateSchedulesResponseDto> {
-    return this.generateForStores([dto.storeId], dto.startDate, dto.endDate);
+    return this.generateForStores([dto.storeId], dto.startDate, dto.endDate, true);
   }
 
   async autoGenerateBulk(
@@ -53,6 +53,7 @@ export class SchedulesAutoGeneratorService {
     storeIds: string[],
     startStr: string,
     endStr: string,
+    ignoreMaxHours = false,
   ): Promise<AutoGenerateSchedulesResponseDto> {
     const startDate = new Date(startStr);
     const endDate = new Date(endStr);
@@ -141,8 +142,9 @@ export class SchedulesAutoGeneratorService {
       workDateStr: string;
       period: ShiftPeriod;
       requiredStaff: number;
-      publishedCount: number;
+      needed: number;
       hasLeader: boolean;
+      primaryAvailableCount: number;
       availablePartTimeCount: number;
       shiftLeaders: StaffCandidate[];
       partTimers: StaffCandidate[];
@@ -202,11 +204,16 @@ export class SchedulesAutoGeneratorService {
             count: 0,
             hasLeader: false,
           };
-          const availablePartTimeCount = partTimers.filter(
+          const needed = Math.max(0, requiredStaff - pubInfo.count);
+          if (needed === 0) {
+            continue;
+          }
+
+          const availableList = partTimers.filter(
             (pt) =>
               availabilitySet.has(`${pt.id}|${workDateStr}|${period}`) &&
               !busySlots.has(`${pt.id}|${workDateStr}|${period}`),
-          ).length;
+          );
 
           slotsToFill.push({
             storeId: ctx.id,
@@ -215,9 +222,10 @@ export class SchedulesAutoGeneratorService {
             workDateStr,
             period,
             requiredStaff,
-            publishedCount: pubInfo.count,
+            needed,
             hasLeader: pubInfo.hasLeader,
-            availablePartTimeCount,
+            primaryAvailableCount: availableList.filter((pt) => pt.isPrimary).length,
+            availablePartTimeCount: availableList.length,
             shiftLeaders,
             partTimers,
             availabilitySet,
@@ -226,33 +234,30 @@ export class SchedulesAutoGeneratorService {
       }
     }
 
-    // Sắp xếp toàn bộ ca của tất cả các cửa hàng theo độ khan hiếm (ít Part-time rảnh nhất trước)
-    slotsToFill.sort((a, b) => a.availablePartTimeCount - b.availablePartTimeCount);
-
     const draftRecords: Array<{
       storeId: string;
       userId: string;
       workDate: Date;
       period: ShiftPeriod;
     }> = [];
-    const shortages: ScheduleShortageDto[] = [];
 
-    for (const slot of slotsToFill) {
-      let needed = Math.max(0, slot.requiredStaff - slot.publishedCount);
-      if (needed === 0) {
-        continue;
+    const fillSlot = (slot: (typeof slotsToFill)[number], onlyPrimary: boolean) => {
+      if (slot.needed <= 0) {
+        return;
       }
 
-      let hasLeader = slot.hasLeader;
-
-      if (!hasLeader && needed > 0) {
+      if (!slot.hasLeader) {
+        const leaders = onlyPrimary
+          ? slot.shiftLeaders.filter((l) => l.isPrimary)
+          : slot.shiftLeaders;
         const leader = this.pickBestCandidate(
-          slot.shiftLeaders,
+          leaders,
           slot.workDateStr,
           slot.period,
           busySlots,
           assignedHoursMap,
           assignedDaysMap,
+          ignoreMaxHours,
         );
         if (leader) {
           markBusy(leader.id, slot.workDateStr, slot.period);
@@ -262,14 +267,16 @@ export class SchedulesAutoGeneratorService {
             workDate: slot.date,
             period: slot.period,
           });
-          hasLeader = true;
-          needed -= 1;
+          slot.hasLeader = true;
+          slot.needed -= 1;
         }
       }
 
-      while (needed > 0) {
-        const availablePartTimers = slot.partTimers.filter((pt) =>
-          slot.availabilitySet.has(`${pt.id}|${slot.workDateStr}|${slot.period}`),
+      while (slot.needed > 0) {
+        const availablePartTimers = slot.partTimers.filter(
+          (pt) =>
+            (!onlyPrimary || pt.isPrimary) &&
+            slot.availabilitySet.has(`${pt.id}|${slot.workDateStr}|${slot.period}`),
         );
         const picked = this.pickBestCandidate(
           availablePartTimers,
@@ -278,6 +285,7 @@ export class SchedulesAutoGeneratorService {
           busySlots,
           assignedHoursMap,
           assignedDaysMap,
+          ignoreMaxHours,
         );
 
         if (!picked) {
@@ -291,24 +299,39 @@ export class SchedulesAutoGeneratorService {
           workDate: slot.date,
           period: slot.period,
         });
-        needed -= 1;
+        slot.needed -= 1;
       }
+    };
 
-      if (needed > 0) {
-        shortages.push({
-          storeId: slot.storeId,
-          storeName: slot.storeName,
-          workDate: slot.workDateStr,
-          period: slot.period,
-          requiredStaff: slot.requiredStaff,
-          assignedCount: slot.requiredStaff - needed,
-          missingCount: needed,
-          reason: !hasLeader
-            ? 'Thiếu trưởng ca và/hoặc nhân viên Part-time rảnh hợp lệ'
-            : 'Không đủ nhân viên Part-time đăng ký rảnh hoặc đã vượt maxHoursPerWeek',
-        });
-      }
+    // Vòng 1: Ưu tiên xếp nhân viên CHÍNH (isPrimary = true) cho từng cửa hàng trước
+    slotsToFill.sort((a, b) => a.primaryAvailableCount - b.primaryAvailableCount);
+    for (const slot of slotsToFill) {
+      fillSlot(slot, true);
     }
+
+    // Vòng 2: Bổ sung các ca còn thiếu bằng nhân viên HỖ TRỢ (isPrimary = false)
+    const remainingSlots = slotsToFill.filter((slot) => slot.needed > 0);
+    remainingSlots.sort((a, b) => a.availablePartTimeCount - b.availablePartTimeCount);
+    for (const slot of remainingSlots) {
+      fillSlot(slot, false);
+    }
+
+    const shortages: ScheduleShortageDto[] = remainingSlots
+      .filter((slot) => slot.needed > 0)
+      .map((slot) => ({
+        storeId: slot.storeId,
+        storeName: slot.storeName,
+        workDate: slot.workDateStr,
+        period: slot.period,
+        requiredStaff: slot.requiredStaff,
+        assignedCount: slot.requiredStaff - slot.needed,
+        missingCount: slot.needed,
+        reason: !slot.hasLeader
+          ? 'Thiếu trưởng ca và/hoặc nhân viên Part-time rảnh hợp lệ'
+          : ignoreMaxHours
+            ? 'Không đủ nhân viên Part-time đăng ký rảnh cho ca này'
+            : 'Không đủ nhân viên Part-time đăng ký rảnh hoặc đã vượt maxHoursPerWeek',
+      }));
 
     shortages.sort((a, b) => {
       if (a.workDate !== b.workDate) {
@@ -362,13 +385,19 @@ export class SchedulesAutoGeneratorService {
     busySlots: Set<string>,
     assignedHoursMap: Map<string, number>,
     assignedDaysMap: Map<string, Set<string>>,
+    ignoreMaxHours: boolean,
   ): StaffCandidate | null {
     const eligible = candidates.filter((c) => {
       if (busySlots.has(`${c.id}|${workDateStr}|${period}`)) {
         return false;
       }
-      const currentHours = assignedHoursMap.get(c.id) ?? 0;
-      return currentHours + HOURS_PER_SHIFT <= c.maxHoursPerWeek;
+      if (!ignoreMaxHours) {
+        const currentHours = assignedHoursMap.get(c.id) ?? 0;
+        if (currentHours + HOURS_PER_SHIFT > c.maxHoursPerWeek) {
+          return false;
+        }
+      }
+      return true;
     });
 
     if (eligible.length === 0) {
