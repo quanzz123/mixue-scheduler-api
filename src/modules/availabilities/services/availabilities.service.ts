@@ -1,9 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PaginatedResult } from '../../../common/dto';
 import { CreateAvailabilityDto } from '../dto/create-availability.dto';
 import { UpdateAvailabilityDto } from '../dto/update-availability.dto';
 import { AvailabilitiesExcelService } from './availabilities-excel.service';
 import { AvailabilitiesRepository, type UserWithAvailabilities } from '../availabilities.repository';
 import {
+  AvailabilitiesFilterDto,
   ImportAvailabilitiesDto,
   ImportAvailabilitiesPreviewResponseDto,
   QueryAvailabilitiesDto,
@@ -133,20 +135,31 @@ export class AvailabilitiesService {
     return this.toUserAvailabilityResponses(syncedUsers);
   }
 
-  async findAll(query: QueryAvailabilitiesDto): Promise<UserAvailabilityResponseDto[]> {
+  async findAll(
+    query: QueryAvailabilitiesDto,
+  ): Promise<PaginatedResult<UserAvailabilityResponseDto>> {
     const { startDate, endDate } = this.parseDateRange(query.startDate, query.endDate);
 
-    const users = await this.availabilitiesRepository.findUsersWithAvailabilities({
+    const { items, total } = await this.availabilitiesRepository.findUsersWithAvailabilitiesPaginated({
       startDate,
       endDate,
       storeId: query.storeId,
       search: query.search,
+      limit: query.limit,
+      offset: query.offset,
     });
 
-    return this.toUserAvailabilityResponses(users);
+    return {
+      items: this.toUserAvailabilityResponses(items),
+      meta: {
+        total,
+        limit: query.limit,
+        offset: query.offset,
+      },
+    };
   }
 
-  async exportTemplate(query: QueryAvailabilitiesDto): Promise<{
+  async exportTemplate(query: AvailabilitiesFilterDto): Promise<{
     buffer: Buffer;
     filename: string;
   }> {
