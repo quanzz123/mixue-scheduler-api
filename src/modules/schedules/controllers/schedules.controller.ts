@@ -9,6 +9,7 @@ import {
 } from '../../../common/decorators';
 import { JwtAuthGuard, RolesGuard } from '../../../common/guards';
 import {
+  AutoGenerateBulkSchedulesDto,
   AutoGenerateSchedulesDto,
   AutoGenerateSchedulesResponseDto,
   PublishSchedulesDto,
@@ -80,7 +81,7 @@ export class SchedulesController {
   @Post('auto-generate')
   @Roles(Role.ADMIN, Role.SHIFT_LEADER)
   @ApiOperation({
-    summary: 'Gợi ý xếp lịch tự động cho cửa hàng (chỉ trả về preview, chưa lưu DB)',
+    summary: 'Gợi ý xếp lịch tự động cho 1 cửa hàng (chỉ trả về preview, chưa lưu DB)',
   })
   @ApiSuccessResponse(AutoGenerateSchedulesResponseDto, {
     status: 201,
@@ -90,5 +91,20 @@ export class SchedulesController {
   @ApiResponse({ status: 404, description: 'Cửa hàng không tồn tại' })
   autoGenerate(@Body() dto: AutoGenerateSchedulesDto) {
     return this.schedulesService.autoGenerate(dto);
+  }
+
+  @Post('auto-generate-bulk')
+  @Roles(Role.ADMIN, Role.SHIFT_LEADER)
+  @ApiOperation({
+    summary: 'Gợi ý xếp lịch tự động cho nhiều cửa hàng cùng lúc (chỉ trả về preview, chưa lưu DB)',
+  })
+  @ApiSuccessResponse(AutoGenerateSchedulesResponseDto, {
+    status: 201,
+    description: 'Danh sách gợi ý xếp lịch cho các cửa hàng đã chọn và các ca thiếu người (nếu có)',
+  })
+  @ApiResponse({ status: 400, description: 'Khoảng ngày hoặc danh sách storeIds không hợp lệ' })
+  @ApiResponse({ status: 404, description: 'Có cửa hàng không tồn tại' })
+  autoGenerateBulk(@Body() dto: AutoGenerateBulkSchedulesDto) {
+    return this.schedulesService.autoGenerateBulk(dto);
   }
 }

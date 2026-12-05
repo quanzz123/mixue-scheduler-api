@@ -109,21 +109,34 @@ export class SchedulesRepository {
     startDate: Date;
     endDate: Date;
     storeId?: string;
+    storeIds?: string[];
     userId?: string;
     status?: ScheduleStatus;
   }): Promise<ScheduleWithDetails[]> {
-    const { startDate, endDate, storeId, userId, status } = filter;
+    const { startDate, endDate, storeId, storeIds, userId, status } = filter;
 
     return this.prisma.schedule.findMany({
       where: {
         workDate: { gte: startDate, lte: endDate },
         ...(storeId ? { storeId } : {}),
+        ...(storeIds && storeIds.length > 0 ? { storeId: { in: storeIds } } : {}),
         ...(userId ? { userId } : {}),
         ...(status ? { status } : {}),
       },
       select: SCHEDULE_SELECT,
       orderBy: [{ workDate: 'asc' }, { period: 'asc' }, { user: { fullName: 'asc' } }],
     });
+  }
+
+  /**
+   * Lấy danh sách toàn bộ ID cửa hàng trong hệ thống.
+   */
+  async findAllStoreIds(): Promise<string[]> {
+    const stores = await this.prisma.store.findMany({
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return stores.map((s) => s.id);
   }
 
   /**
