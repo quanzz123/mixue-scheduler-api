@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum Role {
@@ -19,14 +20,14 @@ enum ScheduleStatus {
 }
 
 enum ShiftPeriod {
-  MORNING   // Ca Sáng (08:00 - 12:00)
+  MORNING // Ca Sáng (08:00 - 12:00)
   AFTERNOON // Ca Chiều (13:00 - 17:00)
-  EVENING   // Ca Tối (18:00 - 22:00)
+  EVENING // Ca Tối (18:00 - 22:00)
 }
 
 model Store {
   id            String   @id @default(uuid())
-  name          String   // Ví dụ: Mixue Cơ sở 1 - Lê Duẩn
+  name          String // Ví dụ: Mixue Cơ sở 1 - Lê Duẩn
   address       String
   staffPerShift Int      @default(2) // Số nhân sự cần cho mỗi ca tại quán này (1 Trưởng ca + Part-time)
   createdAt     DateTime @default(now())
@@ -99,7 +100,7 @@ model StoreShiftRequirement {
   id            String      @id @default(uuid())
   storeId       String
   store         Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  dayOfWeek     Int         // 0 = Chủ nhật, 1 = Thứ 2, ..., 6 = Thứ 7
+  dayOfWeek     Int // 0 = Chủ nhật, 1 = Thứ 2, ..., 6 = Thứ 7
   period        ShiftPeriod
   requiredStaff Int
 
