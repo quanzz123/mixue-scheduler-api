@@ -156,6 +156,7 @@ export class SchedulesRepository {
     return this.prisma.store.findMany({
       where: { id: { in: storeIds } },
       select: buildStoreContextSelect(startDate, endDate),
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   }
 
