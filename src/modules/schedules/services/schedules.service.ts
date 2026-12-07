@@ -6,9 +6,15 @@ import {
 } from '@nestjs/common';
 import { Role, ScheduleStatus } from '@prisma/client';
 import {
+  diffUtcDaysInclusive,
+  parseIsoDateUtc,
+} from '../../../core/scheduler';
+import {
   AutoGenerateBulkSchedulesDto,
   AutoGenerateSchedulesDto,
   AutoGenerateSchedulesResponseDto,
+  ExportAllSchedulesQueryDto,
+  ExportSchedulesQueryDto,
   PublishSchedulesDto,
   PublishSchedulesResponseDto,
   QueryMySchedulesDto,
@@ -20,6 +26,7 @@ import {
 } from '../dto';
 import { SchedulesRepository, type ScheduleWithDetails } from '../repositories';
 import { SchedulesAutoGeneratorService } from './schedules-auto-generator.service';
+import { SchedulesExcelService } from './schedules-excel.service';
 
 const HOURS_PER_SHIFT = 4;
 
@@ -28,6 +35,7 @@ export class SchedulesService {
   constructor(
     private readonly schedulesRepository: SchedulesRepository,
     private readonly schedulesAutoGeneratorService: SchedulesAutoGeneratorService,
+    private readonly schedulesExcelService: SchedulesExcelService,
   ) {}
 
   async findAll(query: QuerySchedulesDto): Promise<WeeklySchedulesResponseDto> {
@@ -225,6 +233,78 @@ export class SchedulesService {
     dto: AutoGenerateBulkSchedulesDto,
   ): Promise<AutoGenerateSchedulesResponseDto> {
     return this.schedulesAutoGeneratorService.autoGenerateBulk(dto);
+  }
+
+  exportAllExcel(query: ExportAllSchedulesQueryDto): Promise<{
+    buffer: Buffer;
+    filename: string;
+  }> {
+    return this.exportExcel({
+      startDate: query.startDate,
+      endDate: query.endDate,
+      status: query.status,
+    });
+  }
+
+  async exportExcel(query: ExportSchedulesQueryDto): Promise<{
+    buffer: Buffer;
+    filename: string;
+  }> {
+    const startDate = parseIsoDateUtc(query.startDate);
+    const endDate = parseIsoDateUtc(query.endDate);
+
+    if (!startDate || !endDate) {
+      throw new BadRequestException(
+        'startDate và endDate phải là ngày hợp lệ theo định dạng YYYY-MM-DD',
+      );
+    }
+
+    if (startDate > endDate) {
+      throw new BadRequestException('startDate phải nhỏ hơn hoặc bằng endDate');
+    }
+
+    if (diffUtcDaysInclusive(startDate, endDate) > 31) {
+      throw new BadRequestException('Khoảng ngày không được vượt quá 31 ngày');
+    }
+
+    const [stores, records] = await Promise.all([
+      this.schedulesRepository.findStoresForExport(query.storeId),
+      this.schedulesRepository.findWeeklySchedules({
+        startDate,
+        endDate,
+        storeId: query.storeId,
+        status: query.status,
+      }),
+    ]);
+
+    if (query.storeId && stores.length === 0) {
+      throw new NotFoundException('Cửa hàng không tồn tại');
+    }
+
+    const buffer = await this.schedulesExcelService.buildScheduleWorkbookBuffer({
+      stores,
+      records,
+      startDate,
+      endDate,
+    });
+
+    const storeSlug =
+      query.storeId && stores[0] ? `-${this.toFileSlug(stores[0].name)}` : '';
+
+    return {
+      buffer,
+      filename: `lich-lam-viec${storeSlug}-${query.startDate}_${query.endDate}.xlsx`,
+    };
+  }
+
+  private toFileSlug(name: string): string {
+    return name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
   }
 
   private parseDateRange(
