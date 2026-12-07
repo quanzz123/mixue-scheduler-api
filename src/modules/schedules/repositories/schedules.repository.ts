@@ -97,6 +97,24 @@ export type ScheduleConflict = Prisma.ScheduleGetPayload<{
   select: typeof SCHEDULE_CONFLICT_SELECT;
 }>;
 
+export const EXPORT_STORE_SELECT = {
+  id: true,
+  name: true,
+  staffPerShift: true,
+  shiftRequirements: {
+    select: {
+      dayOfWeek: true,
+      period: true,
+      requiredStaff: true,
+    },
+    orderBy: [{ dayOfWeek: 'asc' }, { period: 'asc' }],
+  },
+} satisfies Prisma.StoreSelect;
+
+export type ExportStoreInfo = Prisma.StoreGetPayload<{
+  select: typeof EXPORT_STORE_SELECT;
+}>;
+
 @Injectable()
 export class SchedulesRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -125,6 +143,17 @@ export class SchedulesRepository {
       },
       select: SCHEDULE_SELECT,
       orderBy: [{ workDate: 'asc' }, { period: 'asc' }, { user: { fullName: 'asc' } }],
+    });
+  }
+
+  /**
+   * Lấy thông tin cửa hàng và định mức nhân sự phục vụ xuất lịch Excel.
+   */
+  findStoresForExport(storeId?: string): Promise<ExportStoreInfo[]> {
+    return this.prisma.store.findMany({
+      where: storeId ? { id: storeId } : undefined,
+      select: EXPORT_STORE_SELECT,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   }
 

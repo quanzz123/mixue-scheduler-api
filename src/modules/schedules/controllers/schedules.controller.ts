@@ -1,6 +1,23 @@
-import { Body, Controller, Get, Post, Put, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Put,
+  Query,
+  Res,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiProduces,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Role } from '@prisma/client';
+import type { Response } from 'express';
 import {
   ApiSuccessResponse,
   CurrentUser,
@@ -12,6 +29,8 @@ import {
   AutoGenerateBulkSchedulesDto,
   AutoGenerateSchedulesDto,
   AutoGenerateSchedulesResponseDto,
+  ExportAllSchedulesQueryDto,
+  ExportSchedulesQueryDto,
   PublishSchedulesDto,
   PublishSchedulesResponseDto,
   QueryMySchedulesDto,
@@ -37,6 +56,51 @@ export class SchedulesController {
   @ApiResponse({ status: 400, description: 'Khoảng ngày không hợp lệ' })
   findAll(@Query() query: QuerySchedulesDto) {
     return this.schedulesService.findAll(query);
+  }
+
+  @Get('export-all')
+  @Roles(Role.ADMIN, Role.SHIFT_LEADER)
+  @ApiOperation({
+    summary: 'Xuất file Excel lịch làm việc của tất cả cửa hàng (ADMIN, SHIFT_LEADER)',
+  })
+  @ApiProduces('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @ApiResponse({ status: 200, description: 'File Excel lịch làm việc toàn bộ cửa hàng (.xlsx)' })
+  @ApiResponse({ status: 400, description: 'Khoảng ngày không hợp lệ' })
+  async exportAllExcel(
+    @Query() query: ExportAllSchedulesQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { buffer, filename } = await this.schedulesService.exportAllExcel(query);
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Access-Control-Expose-Headers': 'Content-Disposition',
+    });
+    return new StreamableFile(buffer);
+  }
+
+  @Get('export')
+  @Roles(Role.ADMIN, Role.SHIFT_LEADER)
+  @ApiOperation({
+    summary: 'Xuất file Excel lịch làm việc đã xếp (ADMIN, SHIFT_LEADER)',
+  })
+  @ApiProduces('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @ApiResponse({ status: 200, description: 'File Excel lịch làm việc (.xlsx)' })
+  @ApiResponse({ status: 400, description: 'Khoảng ngày không hợp lệ' })
+  @ApiResponse({ status: 404, description: 'Cửa hàng không tồn tại' })
+  async exportExcel(
+    @Query() query: ExportSchedulesQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { buffer, filename } = await this.schedulesService.exportExcel(query);
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Access-Control-Expose-Headers': 'Content-Disposition',
+    });
+    return new StreamableFile(buffer);
   }
 
   @Get('me')

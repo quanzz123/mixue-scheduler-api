@@ -2,7 +2,11 @@ import { Module } from '@nestjs/common';
 import { SchedulerModule } from '../../core/scheduler';
 import { SchedulesController } from './controllers';
 import { SchedulesRepository } from './repositories';
-import { SchedulesAutoGeneratorService, SchedulesService } from './services';
+import {
+  SchedulesAutoGeneratorService,
+  SchedulesExcelService,
+  SchedulesService,
+} from './services';
 
 @Module({
   imports: [SchedulerModule],
@@ -10,6 +14,7 @@ import { SchedulesAutoGeneratorService, SchedulesService } from './services';
   providers: [
     SchedulesService,
     SchedulesAutoGeneratorService,
+    SchedulesExcelService,
     SchedulesRepository,
   ],
   exports: [SchedulesService],
