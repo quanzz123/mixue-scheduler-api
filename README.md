@@ -1,132 +1,115 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Mixue Scheduler API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend API quản lý nhân sự, đăng ký ca làm việc và xếp lịch tự động cho hệ thống cửa hàng Mixue, xây dựng bằng **NestJS**, **Prisma** và **PostgreSQL**.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Yêu cầu môi trường
 
-## Description
+- **Node.js** `>= 20.19` hoặc `>= 22.12` (khuyến nghị Node 24, khớp với `Dockerfile`)
+- **Yarn**
+- **Docker** & **Docker Compose** (để chạy PostgreSQL hoặc deploy container)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Hướng dẫn chạy dự án (Local Development)
 
-## Project setup
+### 1. Cài đặt dependencies
 
 ```bash
-$ yarn install
+yarn install
 ```
 
-## Compile and run the project
+### 2. Tạo file biến môi trường `.env`
+
+Copy từ file mẫu `.env.example`:
 
 ```bash
-# development
-$ yarn run start
-
-# watch mode
-$ yarn run start:dev
-
-# production mode
-$ yarn run start:prod
+cp .env.example .env
 ```
 
-## Run tests
+Mở `.env` và kiểm tra/chỉnh sửa các giá trị quan trọng:
+
+- `DB_PASSWORD` và mật khẩu trong `DATABASE_URL`, `DIRECT_URL` phải **khớp nhau** (ở môi trường local đặt `DIRECT_URL` giống `DATABASE_URL`; khi dùng Neon có connection pooler thì `DIRECT_URL` là chuỗi kết nối trực tiếp không có `-pooler`).
+- `JWT_SECRET`: đổi sang chuỗi bí mật bất kỳ (bắt buộc không được để trống).
+- `DB_PORT`: mặc định `5432`. Nếu máy đã có PostgreSQL chạy ở cổng này, đổi `DB_PORT` (ví dụ `5433`) và cập nhật cổng tương ứng trong `DATABASE_URL` và `DIRECT_URL`.
+- `CORS_ORIGINS`: danh sách origin frontend được phép truy cập (phân tách bằng dấu phẩy nếu có nhiều origin).
+- `SEED_*`: thông tin tài khoản mẫu khi chạy seed ở môi trường dev.
+
+### 3. Khởi động PostgreSQL bằng Docker
 
 ```bash
-# unit tests
-$ yarn run test
-
-# e2e tests
-$ yarn run test:e2e
-
-# test coverage
-$ yarn run test:cov
+docker compose up -d
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Kiểm tra container database đã sẵn sàng (`healthy`):
 
 ```bash
-$ yarn install -g @nestjs/mau
-$ mau deploy
+docker compose ps
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+### 4. Sinh Prisma Client, chạy Migration & Seed
 
 ```bash
-$ npx @nestjs/observe link
+# Sinh Prisma Client
+yarn prisma generate
+
+# Áp dụng các migration hiện có vào database
+yarn prisma migrate deploy
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+*(Nếu đang phát triển và cần tạo/áp dụng migration mới, dùng `yarn prisma migrate dev`.)*
 
-Or do it by hand:
+**(Tuỳ chọn)** Tạo dữ liệu mẫu gồm 1 cửa hàng và 3 tài khoản (`ADMIN`, `SHIFT_LEADER`, `PART_TIME` theo các biến `SEED_*` trong `.env`):
 
 ```bash
-$ yarn install @nestjs/observe
+yarn prisma db seed
 ```
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+### 5. Khởi chạy server
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+```bash
+# Chế độ development (tự động reload khi sửa code)
+yarn dev
+```
 
-## Resources
+Hoặc build và chạy bản production trên máy local:
 
-Check out a few resources that may come in handy when working with NestJS:
+```bash
+yarn build
+yarn start:prod
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+### 6. Kiểm tra hoạt động
 
-## Support
+- **Health check:** `GET http://localhost:3000/api/health`
+- **Swagger API Docs:** `http://localhost:3000/docs` *(chỉ bật khi `NODE_ENV !== production`)*
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+## Chạy bằng Docker (Production)
 
-## Stay in touch
+Dự án có sẵn `Dockerfile` và `docker-compose.prod.yml` (tự động chạy `npx prisma migrate deploy` trước khi khởi động app):
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
 
-## License
+Xem hướng dẫn đầy đủ tại [docs/deploy-vps.md](./docs/deploy-vps.md).
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+## Các lệnh thường dùng
+
+| Lệnh | Mô tả |
+| --- | --- |
+| `yarn dev` / `yarn start:dev` | Chạy server ở chế độ watch |
+| `yarn build` | Build TypeScript ra thư mục `dist/` |
+| `yarn start:prod` | Chạy bản production (`node dist/main`) |
+| `yarn test` | Chạy unit test |
+| `yarn test:watch` | Chạy unit test ở chế độ watch |
+| `yarn test:cov` | Chạy unit test kèm báo cáo coverage |
+| `yarn test:e2e` | Chạy end-to-end test |
+| `yarn lint` | Kiểm tra lint với Oxlint |
+| `yarn format` | Format code với Prettier |
+| `yarn prisma studio` | Mở giao diện web xem/sửa dữ liệu database |
+
+## Tài liệu dự án
+
+- [Tổng quan tài liệu](./docs/README.md)
+- [Kiến trúc hệ thống](./docs/architecture.md)
+- [Thiết kế cơ sở dữ liệu](./docs/database.md)
+- [Thuật toán xếp lịch tự động](./docs/auto-scheduling.md)
+- [Hướng dẫn Deploy lên VPS](./docs/deploy-vps.md)
